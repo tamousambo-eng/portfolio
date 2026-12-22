@@ -1,0 +1,172 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Matiko, photographe et vidéaste animalier</title>
+<link href="https://fonts.googleapis.com/css2?family=Jost:wght@300;400&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--noir:#000;--blanc:#fff;--gris:#9a9a9a}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--noir);color:var(--blanc);font:300 16px/1.6 Jost,Futura,"Segoe UI",sans-serif}
+a,button{color:inherit;font:inherit;text-decoration:none;background:none;border:0;cursor:pointer}
+:focus-visible{outline:1px solid var(--blanc);outline-offset:-4px}
+
+header{position:fixed;inset:0 0 auto;z-index:10;display:flex;flex-wrap:wrap;gap:8px 24px;justify-content:space-between;
+  padding:calc(18px + env(safe-area-inset-top)) 24px 40px;background:linear-gradient(#000b,#0000)}
+header nav{display:flex;gap:24px}
+
+.media{position:relative;display:block;width:100%;height:100%;overflow:hidden;background:#000;text-align:left}
+.media img,.media video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.media span{position:absolute;left:20px;bottom:calc(16px + env(safe-area-inset-bottom));z-index:1;text-shadow:0 1px 8px #000}
+
+.hero{height:100vh;height:100svh}
+.hero h1{position:absolute;left:24px;bottom:56px;right:24px;z-index:1;font-weight:300;font-size:clamp(2.2rem,7vw,6rem);line-height:1.05;text-shadow:0 2px 20px #000}
+
+.series{display:flex;gap:28px;justify-content:center;flex-wrap:wrap;padding:28px 16px}
+.series button{color:var(--gris);padding:4px 0;border-bottom:1px solid transparent}
+.series button[aria-pressed=true]{color:var(--blanc);border-color:var(--blanc)}
+
+.grid{display:grid;grid-template-columns:repeat(6,1fr);grid-auto-rows:50svh;grid-auto-flow:dense}
+.grid .media{grid-column:span 2}
+.grid .large{grid-column:span 4;grid-row:span 2}
+.grid .demi{grid-column:span 3}
+.grid .media img,.grid .media video{transition:transform .8s}
+.grid .media:hover img,.grid .media:hover video{transform:scale(1.03)}
+@media(max-width:800px){.grid{grid-template-columns:1fr;grid-auto-rows:70svh}.grid .media{grid-column:auto;grid-row:auto}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+
+dialog{width:100%;height:100%;max-width:none;max-height:none;border:0;background:#000;color:#fff}
+dialog img,dialog video{width:100%;height:100%;object-fit:contain}
+dialog button{position:absolute;z-index:2;padding:16px 24px}
+#fermer{top:0;right:0}#prec{left:0;bottom:0}#suiv{right:0;bottom:0}
+
+#contact{min-height:100svh;display:grid;align-content:center;padding:96px 24px}
+form{width:min(520px,100%);margin:auto;display:grid;gap:28px}
+h2{font-weight:300;font-size:2rem}
+label{display:grid;color:var(--gris)}
+input,textarea{background:none;border:0;border-bottom:1px solid #555;color:#fff;font:inherit;padding:8px 0;border-radius:0}
+input:focus,textarea:focus{outline:0;border-color:#fff}
+.envoyer{justify-self:start;border:1px solid #fff;padding:12px 36px}
+.envoyer:hover{background:#fff;color:#000}
+</style>
+</head>
+<body>
+<header>
+  <a href="#accueil">Matiko</a>
+  <nav><a href="#galerie">Séries</a><a href="#contact">Contact</a></nav>
+</header>
+
+<main>
+  <section class="hero" id="accueil"><div class="media" id="une"><h1>Le vivant,<br>à hauteur d’œil</h1></div></section>
+  <section id="galerie">
+    <div class="series" id="filtres" aria-label="Classer par série"></div>
+    <div class="grid" id="grille"></div>
+  </section>
+  <section id="contact">
+    <form id="form">
+      <h2>Écrire au photographe</h2>
+      <label>Nom<input name="nom" required autocomplete="name"></label>
+      <label>Adresse e-mail<input name="email" type="email" required autocomplete="email"></label>
+      <label>Message<textarea name="message" rows="4" required></textarea></label>
+      <button class="envoyer">Envoyer le message</button>
+      <p id="etat" role="status"></p>
+    </form>
+  </section>
+</main>
+
+<dialog id="vue" aria-label="Vue plein écran">
+  <button id="fermer">Fermer</button><button id="prec">Précédent</button><button id="suiv">Suivant</button>
+  <div id="scene" style="width:100%;height:100%"></div>
+</dialog>
+
+<script>
+/* ===== À PERSONNALISER ===== */
+const EMAIL = "tamousambo@gmail.com";
+const FORM_URL = ""; // ex. adresse Formspree ; vide = ouvre la messagerie du visiteur
+const UNE = {src:"PXL_20240220_171924945.PORTRAIT~2.jpg", video:false}; // ex. {src:"media/intro.mp4", video:true}
+// src : chemin du fichier. taille : "large", "demi" ou "". poster : image d'attente d'une vidéo.
+const OEUVRES = [
+  {titre:"Le chien et la mer", serie:"Animaux", src:"PXL_20240220_171924945.PORTRAIT~2.jpg", taille:"large"},
+  {titre:"Sur la pente", serie:"Animaux", src:"PXL_20240220_171900099.PORTRAIT.jpg", taille:""},
+  {titre:"Concentration", serie:"Animaux", src:"PXL_20240220_171910689.PORTRAIT.jpg", taille:""},
+  {titre:"Brise-lames", serie:"Paysages", src:"PXL_20240220_171751391.LONG_EXPOSURE-01.COVER.jpg", taille:"demi"},
+  {titre:"Hibiscus", serie:"Flore", src:"PXL_20240302_082006405.PORTRAIT~2.jpg", taille:"demi"},
+  {titre:"Clair-obscur", serie:"Portraits", src:"PXL_20240302_195034193.PORTRAIT~2.jpg", taille:""}
+];
+/* =========================== */
+
+const $ = id => document.getElementById(id);
+const teintes = ["#3a2a12","#10261c","#0f2233","#2b1a14","#232616"];
+
+function creerMedia(o, i, plein){
+  if(!o.src){ // fond provisoire tant qu'aucun fichier n'est renseigné
+    const d = document.createElement("div");
+    d.style.cssText = `width:100%;height:100%;position:absolute;inset:0;background:radial-gradient(at ${20+i*23%60}% 35%,${teintes[i%5]},#000 75%)`;
+    return d;
+  }
+  const m = document.createElement(o.video ? "video" : "img");
+  if(o.video){ m.muted = !plein; m.loop = m.playsInline = true; m.controls = plein; m.autoplay = plein; m.preload = "metadata"; if(o.poster) m.poster = o.poster; }
+  else { m.alt = o.titre || ""; m.loading = "lazy"; }
+  m.src = o.src;
+  return m;
+}
+
+$("une").prepend(creerMedia(UNE, 0, false));
+
+// Les vidéos ne jouent que lorsqu'elles sont visibles
+const calme = matchMedia("(prefers-reduced-motion: reduce)").matches;
+const obs = new IntersectionObserver(es => es.forEach(e =>
+  e.isIntersecting && !calme ? e.target.play().catch(()=>{}) : e.target.pause()), {threshold:.25});
+
+let visibles = [], courant = 0;
+function afficher(serie){
+  obs.disconnect();
+  const h = $("une").querySelector("video"); if(h) obs.observe(h);
+  visibles = OEUVRES.filter(o => serie === "Tout" || o.serie === serie);
+  $("grille").replaceChildren(...visibles.map((o,i) => {
+    const b = document.createElement("button");
+    b.className = "media " + (o.taille || "");
+    const t = document.createElement("span"); t.textContent = o.titre;
+    b.append(creerMedia(o, OEUVRES.indexOf(o), false), t);
+    b.onclick = () => { courant = i; montrer(); $("vue").showModal(); };
+    const v = b.querySelector("video"); if(v) obs.observe(v);
+    return b;
+  }));
+  [...$("filtres").children].forEach(b => b.setAttribute("aria-pressed", b.textContent === serie));
+}
+
+["Tout", ...new Set(OEUVRES.map(o => o.serie))].forEach(s => {
+  const b = document.createElement("button");
+  b.textContent = s; b.onclick = () => afficher(s);
+  $("filtres").append(b);
+});
+afficher("Tout");
+
+function montrer(){ const o = visibles[courant]; $("scene").replaceChildren(creerMedia(o, OEUVRES.indexOf(o), true)); }
+function aller(pas){ courant = (courant + pas + visibles.length) % visibles.length; montrer(); }
+$("prec").onclick = () => aller(-1);
+$("suiv").onclick = () => aller(1);
+$("fermer").onclick = () => $("vue").close();
+$("vue").addEventListener("close", () => $("scene").replaceChildren());
+$("vue").addEventListener("keydown", e => { if(e.key === "ArrowLeft") aller(-1); if(e.key === "ArrowRight") aller(1); });
+
+$("form").onsubmit = async e => {
+  e.preventDefault();
+  const f = e.target, d = new FormData(f);
+  if(!FORM_URL){
+    location.href = `mailto:${EMAIL}?subject=${encodeURIComponent("Message de " + d.get("nom"))}&body=${encodeURIComponent(d.get("message") + "\n\n" + d.get("email"))}`;
+    $("etat").textContent = "Terminez l’envoi dans votre messagerie, ou écrivez à " + EMAIL;
+    return;
+  }
+  $("etat").textContent = "Envoi en cours…";
+  try{
+    const r = await fetch(FORM_URL, {method:"POST", body:d, headers:{Accept:"application/json"}});
+    if(!r.ok) throw 0;
+    f.reset(); $("etat").textContent = "Message envoyé.";
+  }catch{ $("etat").textContent = "Le message n’est pas parti. Écrivez à " + EMAIL; }
+};
+</script>
+</body>
+</html>
